@@ -1,0 +1,28 @@
+ctl-opt dftactgrp(*no);
+dcl-s total int(10) inz(0);
+dcl-s count int(10) inz(0);
+dcl-s bigcnt int(10) inz(0);
+dcl-s smallcnt int(10) inz(0);
+dcl-s ext int(10) inz(0);
+
+read ORDERS eof90;
+dow eof90 = *off;
+  if status <> 'X';
+    if qty > 0;
+      ext = qty * price;
+      if qty >= 5;
+        bigcnt = bigcnt + 1;
+      else;
+        smallcnt = smallcnt + 1;
+      endif;
+      if price < 3;
+        ext = ext + 2;
+      endif;
+      total = total + ext;
+      count = count + 1;
+      write DETAIL cust qty ext;
+    endif;
+  endif;
+  read ORDERS eof90;
+enddo;
+write SUMMARY count total bigcnt smallcnt;

@@ -1,0 +1,45 @@
+{
+  "certificate_version": "1.0",
+  "semantics": {
+    "language": "rpg-subset",
+    "legacy_dialect": "ancient-fixed-opcode-subset",
+    "modern_dialect": "free-form-rpgle-subset",
+    "max_loop_iterations": 1000
+  },
+  "program_hashes": {
+    "legacy_sha256": "e452a4d0ca7c15b336e0a178c781859bc9ae4a09822c531bad80950241821c27",
+    "modern_sha256": "610a134685fd57ace01b94888d15156ac23b871b075320ed792cfb7d545e46c7"
+  },
+  "io_model": {
+    "input_file": "ORDERS",
+    "record_fields": ["CUST", "QTY", "PRICE", "STATUS"],
+    "field_domains": {
+      "CUST": [1, 2],
+      "QTY": [0, 1, 10],
+      "PRICE": [2, 5],
+      "STATUS": ["N", "X"]
+    },
+    "max_input_length": 3,
+    "output_files": ["INVOICE", "AUDIT"]
+  },
+  "proof": {
+    "method": "exhaustive-io-simulation-with-state-relation",
+    "state_relation": [
+      { "legacy": "TOTAL", "modern": "total" },
+      { "legacy": "COUNT", "modern": "count" },
+      { "legacy": "EXT", "modern": "ext" },
+      { "legacy": "DISC", "modern": "disc" },
+      { "legacy": "NET", "modern": "net" },
+      { "legacy": "CUST", "modern": "cust" },
+      { "legacy": "QTY", "modern": "qty" },
+      { "legacy": "PRICE", "modern": "price" },
+      { "legacy": "STATUS", "modern": "status" },
+      { "legacy": "*IN90", "modern": "eof90" }
+    ],
+    "obligations": [
+      "For every admissible ORDERS input stream in io_model, READ events must match exactly (file + eof/record payload).",
+      "For every admissible ORDERS input stream in io_model, WRITE events must match exactly (file + values payload).",
+      "At each I/O event boundary and at termination, all variable pairs in state_relation are equal."
+    ]
+  }
+}

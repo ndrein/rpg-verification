@@ -1,0 +1,24 @@
+ctl-opt dftactgrp(*no);
+dcl-s total int(10) inz(0);
+dcl-s ext int(10) inz(0);
+dcl-s disc int(10) inz(0);
+dcl-s net int(10) inz(0);
+
+read ORDERS eof90;
+dow eof90 = *off;
+  if status <> 'X';
+    if qty > 0;
+      ext = qty * price;
+      if qty = 10;
+        disc = ext / 20;
+      else;
+        disc = 0;
+      endif;
+      net = ext - disc;
+      total = total + net;
+      write OUT cust net;
+    endif;
+  endif;
+  read ORDERS eof90;
+enddo;
+write AUDIT total;

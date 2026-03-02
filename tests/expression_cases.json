@@ -1,0 +1,29 @@
+{
+  "expr": [
+    {"name": "precedence_mul_before_add", "expr": "2 + 3 * 4", "state": {}, "expected": 14},
+    {"name": "precedence_with_parentheses", "expr": "(2 + 3) * 4", "state": {}, "expected": 20},
+    {"name": "left_assoc_sub_and_div", "expr": "10 - 6 / 2", "state": {}, "expected": 7},
+    {"name": "unary_minus_literal", "expr": "-3 + 5", "state": {}, "expected": 2},
+    {"name": "unary_minus_parenthesized", "expr": "-(3 + 2)", "state": {}, "expected": -5},
+    {"name": "deep_parentheses", "expr": "((((((1 + 2)))))) * 3", "state": {}, "expected": 9},
+    {"name": "state_variable_lookup", "expr": "qty * price + bonus", "state": {"qty": 4, "price": 3, "bonus": 2}, "expected": 14},
+    {"name": "on_off_constants", "expr": "*on + *off + 5", "state": {}, "expected": 6},
+    {"name": "bif_eof_lookup", "expr": "%eof(orders)", "state": {"%eof_orders": 1}, "expected": 1},
+    {"name": "bif_dec_passthrough", "expr": "%dec(qty:5:0) * price", "state": {"qty": 4, "price": 3}, "expected": 12},
+    {"name": "empty_expression_error", "expr": "", "state": {}, "expect_error": "empty expression"},
+    {"name": "malformed_expression_error", "expr": "2 +", "state": {}, "expect_error": "malformed expression"},
+    {"name": "division_by_zero_error", "expr": "5 / 0", "state": {}, "expect_error": "division by zero"}
+  ],
+  "cond": [
+    {"name": "numeric_ge_true", "left": "qty", "op": ">=", "right": "10", "state": {"qty": 10}, "expected": true},
+    {"name": "numeric_lt_false", "left": "qty", "op": "<", "right": "0", "state": {"qty": 1}, "expected": false},
+    {"name": "string_eq_true", "left": "status", "op": "=", "right": "'X'", "state": {"status": "X"}, "expected": true},
+    {"name": "neq_true", "left": "cust", "op": "!=", "right": "2", "state": {"cust": 1}, "expected": true}
+  ],
+  "parse_modern_cond": [
+    {"name": "parse_not_eof", "text": "not %eof(ORDERS)", "expected": ["%eof(ORDERS)", "=", "*off"]},
+    {"name": "parse_eof", "text": "%eof(orders)", "expected": ["%eof(orders)", "=", "*on"]},
+    {"name": "parse_comparison", "text": "qty >= 10", "expected": ["qty", ">=", "10"]},
+    {"name": "parse_bad_condition", "text": "qty + 1", "expect_error": "unsupported condition"}
+  ]
+}

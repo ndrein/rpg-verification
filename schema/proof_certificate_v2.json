@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rpg-proof-certificate-v2",
+  "title": "RPG Proof Certificate v2",
+  "type": "object",
+  "required": ["certificate_version", "semantics", "program_hashes", "io_model", "proof"],
+  "properties": {
+    "certificate_version": { "const": "2.0" },
+    "semantics": { "type": "object" },
+    "program_hashes": {
+      "type": "object",
+      "required": ["legacy_sha256", "modern_sha256"],
+      "properties": {
+        "legacy_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "modern_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      }
+    },
+    "io_model": {
+      "type": "object",
+      "required": ["input_file", "record_fields", "field_domains", "max_input_length"],
+      "properties": {
+        "input_file": { "type": "string" },
+        "record_fields": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "field_domains": { "type": "object" },
+        "max_input_length": { "type": "integer", "minimum": 0 },
+        "output_files": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "proof": {
+      "type": "object",
+      "required": ["method", "obligations"],
+      "properties": {
+        "method": { "type": "string" },
+        "obligations": {
+          "type": "object",
+          "required": ["trace_equivalence", "state_relation", "termination_guard"],
+          "properties": {
+            "trace_equivalence": { "const": true },
+            "state_relation": {
+              "type": "object",
+              "required": ["pairs"],
+              "properties": {
+                "pairs": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": ["legacy", "modern"],
+                    "properties": {
+                      "legacy": { "type": "string" },
+                      "modern": { "type": "string" }
+                    }
+                  }
+                }
+              }
+            },
+            "termination_guard": {
+              "type": "object",
+              "required": ["max_loop_iterations"],
+              "properties": {
+                "max_loop_iterations": { "type": "integer", "minimum": 1 }
+              }
+            },
+            "coverage_policy": {
+              "type": "object",
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "min_input_length": { "type": "integer", "minimum": 0 },
+                "numeric_fields": { "type": "array", "items": { "type": "string" } },
+                "string_fields": { "type": "array", "items": { "type": "string" } },
+                "required_enum_coverage": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "array",
+                    "minItems": 1
+                  }
+                },
+                "min_distinct_records": { "type": "integer", "minimum": 1 },
+                "require_condition_boundary_values": { "type": "boolean" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

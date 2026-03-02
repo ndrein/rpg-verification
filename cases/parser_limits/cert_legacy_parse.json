@@ -1,0 +1,34 @@
+{
+  "certificate_version": "1.0",
+  "semantics": {
+    "language": "rpg-subset",
+    "legacy_dialect": "ancient-fixed-opcode-subset",
+    "modern_dialect": "free-form-rpgle-subset",
+    "max_loop_iterations": 1000
+  },
+  "program_hashes": {
+    "legacy_sha256": "91177089d326f45c5a9a6ea0eb0119a33b41afa21e82445bc6aabad375d02fe2",
+    "modern_sha256": "610a134685fd57ace01b94888d15156ac23b871b075320ed792cfb7d545e46c7"
+  },
+  "io_model": {
+    "input_file": "ORDERS",
+    "record_fields": ["CUST", "QTY", "PRICE", "STATUS"],
+    "field_domains": {
+      "CUST": [1],
+      "QTY": [1],
+      "PRICE": [2],
+      "STATUS": ["N"]
+    },
+    "max_input_length": 1,
+    "output_files": ["INVOICE", "AUDIT"]
+  },
+  "proof": {
+    "method": "exhaustive-io-simulation-with-state-relation",
+    "state_relation": [
+      { "legacy": "TOTAL", "modern": "total" }
+    ],
+    "obligations": [
+      "placeholder"
+    ]
+  }
+}

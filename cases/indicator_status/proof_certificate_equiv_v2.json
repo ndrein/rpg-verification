@@ -1,0 +1,51 @@
+{
+  "certificate_version": "2.0",
+  "semantics": {
+    "language": "rpg-subset",
+    "legacy_dialect": "ancient-fixed-opcode-subset",
+    "modern_dialect": "free-form-rpgle-subset"
+  },
+  "program_hashes": {
+    "legacy_sha256": "88ecf79fab4c53f51588d4c2ceea73cfc614e27e1918587f729f00e29e52c77d",
+    "modern_sha256": "18efee64e00c22828cfb0549bca5ae7b43429abd475eca6faad2397c79c917b4"
+  },
+  "io_model": {
+    "input_file": "ORDERS",
+    "record_fields": ["CUST", "QTY", "PRICE", "STATUS"],
+    "field_domains": {
+      "CUST": [1],
+      "QTY": [1],
+      "PRICE": [2],
+      "STATUS": ["N"]
+    },
+    "max_input_length": 1,
+    "output_files": ["OUT"]
+  },
+  "proof": {
+    "method": "exhaustive-io-simulation-with-structured-obligations",
+    "obligations": {
+      "trace_equivalence": true,
+      "state_relation": {
+        "pairs": [
+          { "legacy": "CNT", "modern": "cnt" },
+          { "legacy": "ST", "modern": "st" },
+          { "legacy": "*IN90", "modern": "eof90" },
+          { "legacy": "%FOUND_ORDERS", "modern": "%FOUND_ORDERS" },
+          { "legacy": "%STATUS_ORDERS", "modern": "%STATUS_ORDERS" }
+        ]
+      },
+      "termination_guard": {
+        "max_loop_iterations": 1000
+      },
+      "coverage_policy": {
+        "enabled": true,
+        "min_input_length": 1,
+        "min_distinct_records": 1,
+        "string_fields": ["STATUS"],
+        "required_enum_coverage": {
+          "STATUS": ["N"]
+        }
+      }
+    }
+  }
+}

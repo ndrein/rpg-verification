@@ -1,0 +1,35 @@
+{
+  "certificate_version": "1.0",
+  "semantics": {
+    "language": "rpg-subset",
+    "legacy_dialect": "ancient-fixed-opcode-subset",
+    "modern_dialect": "free-form-rpgle-subset",
+    "max_loop_iterations": 1000
+  },
+  "program_hashes": {
+    "legacy_sha256": "feb30f797eeafd0b7a26e07747b2963f753da00f6132a536fb7c7a06e9c42229",
+    "modern_sha256": "59dcd41670d9dc1bed90bc687c29b737ffc92cc19fdbfbb44d22813fd4250ee4"
+  },
+  "io_model": {
+    "input_file": "ORDERS",
+    "record_fields": ["CUST", "QTY", "PRICE", "STATUS"],
+    "field_domains": {
+      "CUST": [1, 2],
+      "QTY": [1, 2],
+      "PRICE": [2, 3],
+      "STATUS": ["N"]
+    },
+    "max_input_length": 2,
+    "output_files": ["OUT", "AUDIT"]
+  },
+  "proof": {
+    "method": "exhaustive-io-simulation-with-state-relation",
+    "state_relation": [
+      { "legacy": "T", "modern": "t" },
+      { "legacy": "*IN90", "modern": "eof90" }
+    ],
+    "obligations": [
+      "For every admissible ORDERS input stream in io_model, I/O traces and mapped states match."
+    ]
+  }
+}

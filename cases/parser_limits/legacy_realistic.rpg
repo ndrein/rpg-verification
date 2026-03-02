@@ -1,0 +1,12 @@
+FORDERSIF   E           K DISK
+FINVOICEO   E             DISK
+C     *ENTRY    PLIST
+C               PARM                    PDATE
+C     KLIST     K1
+C               KFLD                    CUST
+C     CUST      CHAIN     ORDERS                             91
+C     *IN91     IFEQ      *OFF
+C               EVAL      NET = QTY * PRICE
+C               WRITE     INVOICE
+C               ENDIF
+C               SETON                                        LR

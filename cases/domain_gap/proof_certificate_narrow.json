@@ -1,0 +1,44 @@
+{
+  "certificate_version": "1.0",
+  "semantics": {
+    "language": "rpg-subset",
+    "legacy_dialect": "ancient-fixed-opcode-subset",
+    "modern_dialect": "free-form-rpgle-subset",
+    "max_loop_iterations": 1000
+  },
+  "program_hashes": {
+    "legacy_sha256": "01feaac232f57d478050f20a7d33b580ba90267ce0ddc7ee5dae5355d33c4857",
+    "modern_sha256": "2b2e91bdfc64234cdb39556d094884fed42f1c1afff053a54eadef21b0ae43cd"
+  },
+  "io_model": {
+    "input_file": "ORDERS",
+    "record_fields": ["CUST", "QTY", "PRICE", "STATUS"],
+    "field_domains": {
+      "CUST": [1],
+      "QTY": [0, 1, 10],
+      "PRICE": [2],
+      "STATUS": ["N", "X"]
+    },
+    "max_input_length": 2,
+    "output_files": ["OUT", "AUDIT"]
+  },
+  "proof": {
+    "method": "exhaustive-io-simulation-with-state-relation",
+    "coverage_policy": {
+      "enabled": true,
+      "min_input_length": 2,
+      "numeric_fields": ["QTY", "PRICE", "CUST"],
+      "require_condition_boundary_values": true
+    },
+    "state_relation": [
+      { "legacy": "TOTAL", "modern": "total" },
+      { "legacy": "EXT", "modern": "ext" },
+      { "legacy": "DISC", "modern": "disc" },
+      { "legacy": "NET", "modern": "net" },
+      { "legacy": "*IN90", "modern": "eof90" }
+    ],
+    "obligations": [
+      "For every admissible ORDERS input stream in io_model, I/O traces and mapped states match."
+    ]
+  }
+}

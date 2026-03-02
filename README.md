@@ -1,69 +1,43 @@
-# RPG Equivalence Verifier (Prototype)
+# RPG Certificate Checker (Plan-Driven)
 
-Deterministic, certificate-driven equivalence verifier for a constrained subset of legacy fixed-format RPG and modern free-form RPGLE.
+This repository contains a deterministic checker for AI-generated semantic equivalence certificates for IBM RPG artifacts.
 
-The verifier checks source hash pinning, schema/certificate validity, finite-domain simulation, and structured obligations such as trace/state relation and coverage policy constraints.
+## What It Verifies
 
-## Status
+- source artifact hash pinning (`legacy` and `modern`),
+- VC integrity (canonicalized formula hash),
+- proof inventory completeness (1 proof per VC),
+- proof artifact integrity (file hash),
+- coverage policy (`required_units` subset of `proven_units`),
+- optional external proof checker replay.
 
-- Current implementation is a focused prototype with partial RPG coverage.
-- Regression suites include both positive and negative fixtures.
-- Output is deterministic JSON (`ok=true|false`) suitable for CI gates.
+## Run
 
-## Requirements
+```bash
+python3 verifier.py --cert tests/fixtures/certificate_valid.json
+```
 
-- Python 3.11+ (no third-party runtime dependencies)
-
-## Quick Start
+With independent checker replay:
 
 ```bash
 python3 verifier.py \
-  --legacy legacy_ancient.rpg \
-  --modern modern_free.rpgle \
-  --cert proof_certificate.json
+  --cert tests/fixtures/certificate_valid.json \
+  --checker-cmd 'cat {proof} >/dev/null'
 ```
 
-## Run Tests
+## Test
 
 ```bash
-# Basic smoke regression
-./tests/run_regression.py --suite basic
-
-# Extended regression + expression conformance
-./tests/run_regression.py --suite extended
-
-# Full deterministic suite
-./tests/run_regression.py --suite all
-```
-
-Or via `make`:
-
-```bash
-make test-basic
-make test-extended
 make test
 ```
 
-## Repository Layout
+## Plan
 
-- `verifier.py`: parser, IR lowering, interpreter, certificate checks.
-- `ir.py`: shared normalized IR dataclasses.
-- `schema/`: certificate schemas.
-- `tests/`: deterministic regression and expression conformance harness.
-- `cases/`: hand-curated equivalence/non-equivalence fixtures.
-- `generated/`: generated case artifacts and summaries.
-- `ROADMAP.md`: phase roadmap and scope progression.
-- `REMAINING_TASKS.md`: actionable backlog linked to roadmap phases.
+Full implementation details are in:
 
-## CI
+- `IMPLEMENTATION_PLAN.md`
 
-GitHub Actions workflow runs the full suite on push and pull request:
+## Current Status
 
-- `.github/workflows/ci.yml`
-
-## Known Limits
-
-- RPG grammar/semantics coverage is intentionally incomplete.
-- Proof obligations are partially structured and partially hardcoded.
-- Finite-domain soundness depends on certificate domain and coverage policy quality.
-
+- Phase 1 from `IMPLEMENTATION_PLAN.md` is implemented.
+- Later phases (schema hardening, VC regeneration, IBM i metadata integration) are documented but not yet implemented.

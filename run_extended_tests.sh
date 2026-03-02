@@ -1,5 +1,3 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "$0")"
-
-./tests/run_regression.py --suite extended
+python3 /workspace/tests/run_regression.py

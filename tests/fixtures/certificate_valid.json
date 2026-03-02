@@ -1,0 +1,80 @@
+{
+  "version": "rpg-cert-v3",
+  "identity": {
+    "legacy": {
+      "path": "legacy.rpg",
+      "sha256": "9955db2bef511047b3c9d272716f2e33184bb74e76c4ccafe3c83e88388339cb"
+    },
+    "modern": {
+      "path": "modern.rpgle",
+      "sha256": "21ed11be7a295851a7a90571cf1653884d02d31ac62702d0861f4c942389c7b0"
+    },
+    "compiler": {
+      "rpg_version": "7.5",
+      "ptf_group": "SF99950-level-10",
+      "sql_precompile": "*NONE"
+    },
+    "checker_profile": "rpg_subset_profile_v1"
+  },
+  "assumptions": {
+    "ccsid": "37",
+    "decimal_format": ".",
+    "indicator_policy": "explicit_only",
+    "sql_mode": "disabled"
+  },
+  "mapping": {
+    "variables": [
+      {
+        "legacy": "TOTAL",
+        "modern": "total"
+      },
+      {
+        "legacy": "COUNT",
+        "modern": "count"
+      }
+    ],
+    "procedures": [
+      {
+        "legacy": "MAIN",
+        "modern": "main"
+      }
+    ]
+  },
+  "vcs": [
+    {
+      "id": "vc-1",
+      "formula": "(=> (= legacy.total modern.total) (= legacy.count modern.count))",
+      "sha256": "39f7b67e6de36d6294096e72181cfdde23c6861cef6e790c1cc9d0525eb7b310"
+    },
+    {
+      "id": "vc-2",
+      "formula": "(=> done (= legacy.output modern.output))",
+      "sha256": "ae46d585a85ae7e0eee5238fa6b8b567875883c8882e607f505c684778350e29"
+    }
+  ],
+  "proofs": [
+    {
+      "vc_id": "vc-1",
+      "format": "alethe",
+      "path": "proofs/vc1.alethe",
+      "sha256": "a758adf7ff9210509b14f2429d29e423909ac65517a8ed318c4ec1113ffa49a1"
+    },
+    {
+      "vc_id": "vc-2",
+      "format": "alethe",
+      "path": "proofs/vc2.alethe",
+      "sha256": "08b583559ff0a874411162d4b9d4d84a8973fde99a0c30cf860045dd049b64fa"
+    }
+  ],
+  "coverage": {
+    "required_units": [
+      "MAIN",
+      "calc_net"
+    ],
+    "proven_units": [
+      "MAIN",
+      "calc_net"
+    ],
+    "excluded_units": []
+  }
+}

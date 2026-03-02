@@ -1,303 +1,185 @@
 #!/usr/bin/env python3
-import argparse
+from __future__ import annotations
+
+import hashlib
 import json
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import List, Optional
 
 
 ROOT = Path(__file__).resolve().parent.parent
 VERIFIER = ROOT / "verifier.py"
-EXPR_CONFORMANCE = ROOT / "tests" / "run_expression_conformance.py"
+FIX = ROOT / "tests" / "fixtures"
 
 
-class Case:
-    def __init__(
-        self,
-        name: str,
-        args: List[str],
-        expect_ok: bool,
-        expected_error_substring: Optional[str] = None,
-    ) -> None:
-        self.name = name
-        self.args = args
-        self.expect_ok = expect_ok
-        self.expected_error_substring = expected_error_substring
+def sha256_path(path: Path) -> str:
+    h = hashlib.sha256()
+    h.update(path.read_bytes())
+    return h.hexdigest()
 
 
-def run_verifier(args: List[str]) -> tuple[int, dict]:
-    proc = subprocess.run(
-        [sys.executable, str(VERIFIER), *args],
-        cwd=str(ROOT),
-        text=True,
-        capture_output=True,
-    )
+def sha256_text(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def run(args: list[str]) -> tuple[int, dict]:
+    proc = subprocess.run([sys.executable, str(VERIFIER), *args], cwd=str(ROOT), text=True, capture_output=True)
     payload = {}
     if proc.stdout.strip():
-        try:
-            payload = json.loads(proc.stdout)
-        except json.JSONDecodeError:
-            payload = {"ok": False, "error": f"non-json stdout: {proc.stdout.strip()}"}
-    if not payload:
-        payload = {"ok": False, "error": f"empty stdout, stderr={proc.stderr.strip()}"}
+        payload = json.loads(proc.stdout)
     return proc.returncode, payload
 
 
-def execute_cases(cases: List[Case]) -> int:
-    failures = 0
-    for case in cases:
-        code, payload = run_verifier(case.args)
-        ok = bool(payload.get("ok") is True and code == 0)
-        if case.expect_ok != ok:
-            failures += 1
-            print(f"FAIL: {case.name}")
+def build_valid_cert(work: Path) -> Path:
+    legacy = work / "legacy.rpg"
+    modern = work / "modern.rpgle"
+    p1 = work / "proofs" / "vc1.alethe"
+    p2 = work / "proofs" / "vc2.alethe"
+    vcs = [
+        {
+            "id": "vc-1",
+            "formula": "(=> (= legacy.total modern.total) (= legacy.count modern.count))",
+        },
+        {
+            "id": "vc-2",
+            "formula": "(=> done (= legacy.output modern.output))",
+        },
+    ]
+    cert = {
+        "version": "rpg-cert-v3",
+        "identity": {
+            "legacy": {"path": str(legacy), "sha256": sha256_path(legacy)},
+            "modern": {"path": str(modern), "sha256": sha256_path(modern)},
+            "compiler": {
+                "rpg_version": "7.5",
+                "ptf_group": "SF99950-level-10",
+                "sql_precompile": "*NONE",
+            },
+            "checker_profile": "rpg_subset_profile_v1",
+        },
+        "assumptions": {
+            "ccsid": "37",
+            "decimal_format": ".",
+            "indicator_policy": "explicit_only",
+            "sql_mode": "disabled",
+        },
+        "mapping": {
+            "variables": [
+                {"legacy": "TOTAL", "modern": "total"},
+                {"legacy": "COUNT", "modern": "count"},
+            ],
+            "procedures": [{"legacy": "MAIN", "modern": "main"}],
+        },
+        "vcs": [
+            {"id": vcs[0]["id"], "formula": vcs[0]["formula"], "sha256": sha256_text(vcs[0]["formula"])},
+            {"id": vcs[1]["id"], "formula": vcs[1]["formula"], "sha256": sha256_text(vcs[1]["formula"])},
+        ],
+        "proofs": [
+            {
+                "vc_id": "vc-1",
+                "format": "alethe",
+                "path": str(p1),
+                "sha256": sha256_path(p1),
+            },
+            {
+                "vc_id": "vc-2",
+                "format": "alethe",
+                "path": str(p2),
+                "sha256": sha256_path(p2),
+            },
+        ],
+        "coverage": {
+            "required_units": ["MAIN", "calc_net"],
+            "proven_units": ["MAIN", "calc_net"],
+            "excluded_units": [],
+        },
+    }
+    cert_path = work / "certificate_valid.json"
+    cert_path.write_text(json.dumps(cert, indent=2, sort_keys=True), encoding="utf-8")
+    return cert_path
+
+
+def assert_case(name: str, cert_path: Path, expect_ok: bool, expected_error_substring: str | None = None) -> int:
+    code, payload = run(["--cert", str(cert_path)])
+    ok = code == 0 and payload.get("ok") is True
+    if ok != expect_ok:
+        print(f"FAIL: {name}")
+        print(json.dumps(payload, indent=2, sort_keys=True))
+        return 1
+    if expected_error_substring is not None:
+        if expected_error_substring not in str(payload.get("error", "")):
+            print(f"FAIL: {name}")
+            print(f"expected error containing: {expected_error_substring!r}")
             print(json.dumps(payload, indent=2, sort_keys=True))
-            continue
-        if case.expected_error_substring is not None:
-            err = str(payload.get("error", ""))
-            if case.expected_error_substring not in err:
-                failures += 1
-                print(f"FAIL: {case.name}")
-                print(f"expected error to contain: {case.expected_error_substring!r}")
-                print(json.dumps(payload, indent=2, sort_keys=True))
-                continue
-        print(f"PASS: {case.name}")
-    return failures
-
-
-def run_expr_suite() -> int:
-    proc = subprocess.run(
-        [sys.executable, str(EXPR_CONFORMANCE)],
-        cwd=str(ROOT),
-        text=True,
-        capture_output=True,
-    )
-    if proc.stdout:
-        print(proc.stdout, end="")
-    if proc.stderr:
-        print(proc.stderr, end="", file=sys.stderr)
-    return 0 if proc.returncode == 0 else 1
-
-
-def run_basic_cases() -> int:
-    cases = [
-        Case(
-            "base_equiv",
-            ["--legacy", "legacy_ancient.rpg", "--modern", "modern_free.rpgle", "--cert", "proof_certificate.json"],
-            expect_ok=True,
-        ),
-    ]
-
-    with tempfile.TemporaryDirectory(prefix="rpg_verify_regression_") as td:
-        tmp = Path(td)
-        tampered_modern = tmp / "modern_tampered.rpgle"
-        tampered_modern.write_text((ROOT / "modern_free.rpgle").read_text(encoding="utf-8") + "\n// tamper\n", encoding="utf-8")
-        cases.append(
-            Case(
-                "tampered_program_should_fail",
-                [
-                    "--legacy",
-                    "legacy_ancient.rpg",
-                    "--modern",
-                    str(tampered_modern),
-                    "--cert",
-                    "proof_certificate.json",
-                ],
-                expect_ok=False,
-                expected_error_substring="modern hash mismatch",
-            )
-        )
-
-        tampered_cert = tmp / "proof_bad.json"
-        bad_cert_text = (ROOT / "proof_certificate.json").read_text(encoding="utf-8").replace(
-            '"legacy": "TOTAL"', '"legacy": "TOTAL_BROKEN"', 1
-        )
-        tampered_cert.write_text(bad_cert_text, encoding="utf-8")
-        cases.append(
-            Case(
-                "tampered_certificate_should_fail",
-                [
-                    "--legacy",
-                    "legacy_ancient.rpg",
-                    "--modern",
-                    "modern_free.rpgle",
-                    "--cert",
-                    str(tampered_cert),
-                ],
-                expect_ok=False,
-                expected_error_substring="state relation mismatch",
-            )
-        )
-
-        return execute_cases(cases)
-
-
-def build_extended_cases() -> List[Case]:
-    return [
-        Case(
-            "base_equiv",
-            ["--legacy", "legacy_ancient.rpg", "--modern", "modern_free.rpgle", "--cert", "proof_certificate.json"],
-            expect_ok=True,
-        ),
-        Case(
-            "base_equiv_v2",
-            ["--legacy", "legacy_ancient.rpg", "--modern", "modern_free.rpgle", "--cert", "proof_certificate_v2.json"],
-            expect_ok=True,
-        ),
-        Case(
-            "complex_equiv",
-            [
-                "--legacy",
-                "cases/complex_equiv/legacy_ancient.rpg",
-                "--modern",
-                "cases/complex_equiv/modern_free.rpgle",
-                "--cert",
-                "cases/complex_equiv/proof_certificate.json",
-            ],
-            expect_ok=True,
-        ),
-        Case(
-            "domain_gap_narrow_rejected_by_coverage",
-            [
-                "--legacy",
-                "cases/domain_gap/legacy_ancient.rpg",
-                "--modern",
-                "cases/domain_gap/modern_free.rpgle",
-                "--cert",
-                "cases/domain_gap/proof_certificate_narrow.json",
-            ],
-            expect_ok=False,
-            expected_error_substring="coverage policy violation",
-        ),
-        Case(
-            "domain_gap_expanded_fails",
-            [
-                "--legacy",
-                "cases/domain_gap/legacy_ancient.rpg",
-                "--modern",
-                "cases/domain_gap/modern_free.rpgle",
-                "--cert",
-                "cases/domain_gap/proof_certificate_expanded.json",
-            ],
-            expect_ok=False,
-            expected_error_substring="event payload mismatch",
-        ),
-        Case(
-            "parser_limit_legacy",
-            [
-                "--legacy",
-                "cases/parser_limits/legacy_realistic.rpg",
-                "--modern",
-                "modern_free.rpgle",
-                "--cert",
-                "cases/parser_limits/cert_legacy_parse.json",
-            ],
-            expect_ok=False,
-            expected_error_substring="event length mismatch",
-        ),
-        Case(
-            "parser_limit_modern",
-            [
-                "--legacy",
-                "legacy_ancient.rpg",
-                "--modern",
-                "cases/parser_limits/modern_realistic.rpgle",
-                "--cert",
-                "cases/parser_limits/cert_modern_parse.json",
-            ],
-            expect_ok=False,
-            expected_error_substring="event length mismatch",
-        ),
-        Case(
-            "expr_precedence_now_passes",
-            [
-                "--legacy",
-                "cases/expr_precedence/legacy_ancient.rpg",
-                "--modern",
-                "cases/expr_precedence/modern_free.rpgle",
-                "--cert",
-                "cases/expr_precedence/proof_certificate.json",
-            ],
-            expect_ok=True,
-        ),
-        Case(
-            "indicator_status_equiv",
-            [
-                "--legacy",
-                "cases/indicator_status/legacy_ancient.rpg",
-                "--modern",
-                "cases/indicator_status/modern_free.rpgle",
-                "--cert",
-                "cases/indicator_status/proof_certificate_equiv_v2.json",
-            ],
-            expect_ok=True,
-        ),
-        Case(
-            "indicator_status_mutant_rejected",
-            [
-                "--legacy",
-                "cases/indicator_status/legacy_ancient.rpg",
-                "--modern",
-                "cases/indicator_status/modern_mutant.rpgle",
-                "--cert",
-                "cases/indicator_status/proof_certificate_mutant_v2.json",
-            ],
-            expect_ok=False,
-            expected_error_substring="event payload mismatch",
-        ),
-        Case(
-            "coverage_policy_enum_incomplete",
-            [
-                "--legacy",
-                "legacy_ancient.rpg",
-                "--modern",
-                "modern_free.rpgle",
-                "--cert",
-                "cases/coverage_policy/cert_enum_incomplete_v2.json",
-            ],
-            expect_ok=False,
-            expected_error_substring="missing required enum values",
-        ),
-        Case(
-            "coverage_policy_min_distinct_records",
-            [
-                "--legacy",
-                "legacy_ancient.rpg",
-                "--modern",
-                "modern_free.rpgle",
-                "--cert",
-                "cases/coverage_policy/cert_min_distinct_records_v2.json",
-            ],
-            expect_ok=False,
-            expected_error_substring="distinct record domain count",
-        ),
-    ]
+            return 1
+    print(f"PASS: {name}")
+    return 0
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Deterministic regression runner for verifier suites")
-    ap.add_argument("--suite", choices=["basic", "extended", "expr", "all"], default="all")
-    args = ap.parse_args()
-
     failures = 0
-    if args.suite in ("basic", "all"):
-        print("[suite] basic")
-        failures += run_basic_cases()
-    if args.suite in ("extended", "all"):
-        print("[suite] extended")
-        failures += execute_cases(build_extended_cases())
-        failures += run_expr_suite()
-    if args.suite == "expr":
-        print("[suite] expr")
-        failures += run_expr_suite()
+    with tempfile.TemporaryDirectory(prefix="rpg_cert_checker_") as td:
+        work = Path(td)
+        (work / "proofs").mkdir(parents=True, exist_ok=True)
 
-    if failures:
-        print(f"regression failures: {failures}")
-        return 1
-    print("all regression checks passed")
-    return 0
+        for src, dst in [
+            (FIX / "legacy.rpg", work / "legacy.rpg"),
+            (FIX / "modern.rpgle", work / "modern.rpgle"),
+            (FIX / "proofs" / "vc1.alethe", work / "proofs" / "vc1.alethe"),
+            (FIX / "proofs" / "vc2.alethe", work / "proofs" / "vc2.alethe"),
+        ]:
+            dst.write_bytes(src.read_bytes())
+
+        valid = build_valid_cert(work)
+        failures += assert_case("valid_certificate", valid, expect_ok=True)
+
+        tampered_artifact = json.loads(valid.read_text(encoding="utf-8"))
+        tampered_artifact["identity"]["legacy"]["sha256"] = "0" * 64
+        art_path = work / "certificate_bad_artifact_hash.json"
+        art_path.write_text(json.dumps(tampered_artifact, indent=2, sort_keys=True), encoding="utf-8")
+        failures += assert_case(
+            "artifact_hash_mismatch",
+            art_path,
+            expect_ok=False,
+            expected_error_substring="identity.legacy: sha256 mismatch",
+        )
+
+        tampered_vc = json.loads(valid.read_text(encoding="utf-8"))
+        tampered_vc["vcs"][0]["sha256"] = "f" * 64
+        vc_path = work / "certificate_bad_vc_hash.json"
+        vc_path.write_text(json.dumps(tampered_vc, indent=2, sort_keys=True), encoding="utf-8")
+        failures += assert_case(
+            "vc_hash_mismatch",
+            vc_path,
+            expect_ok=False,
+            expected_error_substring="formula hash mismatch",
+        )
+
+        tampered_proof = json.loads(valid.read_text(encoding="utf-8"))
+        tampered_proof["proofs"][1]["sha256"] = "1" * 64
+        proof_path = work / "certificate_bad_proof_hash.json"
+        proof_path.write_text(json.dumps(tampered_proof, indent=2, sort_keys=True), encoding="utf-8")
+        failures += assert_case(
+            "proof_hash_mismatch",
+            proof_path,
+            expect_ok=False,
+            expected_error_substring="proof vc-2: sha256 mismatch",
+        )
+
+        tampered_coverage = json.loads(valid.read_text(encoding="utf-8"))
+        tampered_coverage["coverage"]["proven_units"] = ["MAIN"]
+        cov_path = work / "certificate_bad_coverage.json"
+        cov_path.write_text(json.dumps(tampered_coverage, indent=2, sort_keys=True), encoding="utf-8")
+        failures += assert_case(
+            "coverage_gap",
+            cov_path,
+            expect_ok=False,
+            expected_error_substring="coverage failure",
+        )
+
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":

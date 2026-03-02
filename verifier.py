@@ -77,6 +77,11 @@ def load_certificate(path: Path) -> Certificate:
         ["version", "identity", "assumptions", "mapping", "vcs", "proofs", "coverage"],
         "certificate",
     )
+    _reject_extra_keys(
+        raw,
+        ["version", "identity", "assumptions", "mapping", "vcs", "proofs", "coverage"],
+        "certificate",
+    )
 
     identity_raw = raw["identity"]
     if not isinstance(identity_raw, dict):
@@ -94,6 +99,8 @@ def load_certificate(path: Path) -> Certificate:
         compiler={str(k): str(v) for k, v in compiler.items()},
         checker_profile=str(identity_raw["checker_profile"]),
     )
+    if not identity.checker_profile.strip():
+        raise VerifyError("identity.checker_profile must be non-empty")
 
     assumptions = raw["assumptions"]
     mapping = raw["mapping"]
@@ -239,14 +246,19 @@ def run_external_checker(
             vc_id=shlex.quote(vc.id),
             format=shlex.quote(proof.format),
         )
-        proc = subprocess.run(
-            command,
-            shell=True,
-            text=True,
-            capture_output=True,
-            timeout=timeout_s,
-            cwd=str(base),
-        )
+        try:
+            proc = subprocess.run(
+                command,
+                shell=True,
+                text=True,
+                capture_output=True,
+                timeout=timeout_s,
+                cwd=str(base),
+            )
+        except subprocess.TimeoutExpired as e:
+            raise VerifyError(
+                f"independent proof checker timeout on vc_id={proof.vc_id} after {timeout_s}s"
+            ) from e
         passed = proc.returncode == 0
         results.append(
             {
@@ -334,6 +346,19 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     )
 
     args = parser.parse_args(argv)
+    if args.checker_timeout_s <= 0:
+        print(
+            json.dumps(
+                {
+                    "ok": False,
+                    "certificate": args.cert,
+                    "error": "--checker-timeout-s must be > 0",
+                },
+                indent=2,
+                sort_keys=True,
+            )
+        )
+        return 1
 
     try:
         result = verify(
@@ -344,7 +369,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         )
         print(json.dumps(result, indent=2, sort_keys=True))
         return 0
-    except (VerifyError, subprocess.TimeoutExpired) as e:
+    except VerifyError as e:
         print(
             json.dumps(
                 {
@@ -361,3 +386,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+    for field_name in ["required_units", "proven_units", "excluded_units"]:
+        if not isinstance(coverage_raw[field_name], list):
+            raise VerifyError(f"coverage.{field_name} must be an array")

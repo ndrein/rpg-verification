@@ -101,8 +101,17 @@ def build_valid_cert(work: Path) -> Path:
     return cert_path
 
 
-def assert_case(name: str, cert_path: Path, expect_ok: bool, expected_error_substring: str | None = None) -> int:
-    code, payload = run(["--cert", str(cert_path)])
+def assert_case(
+    name: str,
+    cert_path: Path,
+    expect_ok: bool,
+    expected_error_substring: str | None = None,
+    extra_args: list[str] | None = None,
+) -> int:
+    args = ["--cert", str(cert_path)]
+    if extra_args:
+        args.extend(extra_args)
+    code, payload = run(args)
     ok = code == 0 and payload.get("ok") is True
     if ok != expect_ok:
         print(f"FAIL: {name}")
@@ -134,6 +143,15 @@ def main() -> int:
 
         valid = build_valid_cert(work)
         failures += assert_case("valid_certificate", valid, expect_ok=True)
+
+        malformed = work / "certificate_malformed.json"
+        malformed.write_text("{not-json", encoding="utf-8")
+        failures += assert_case(
+            "malformed_certificate",
+            malformed,
+            expect_ok=False,
+            expected_error_substring="certificate is not valid JSON",
+        )
 
         tampered_artifact = json.loads(valid.read_text(encoding="utf-8"))
         tampered_artifact["identity"]["legacy"]["sha256"] = "0" * 64
@@ -168,6 +186,17 @@ def main() -> int:
             expected_error_substring="proof vc-2: sha256 mismatch",
         )
 
+        missing_proof = json.loads(valid.read_text(encoding="utf-8"))
+        missing_proof["proofs"] = [missing_proof["proofs"][0]]
+        missing_proof_path = work / "certificate_missing_proof.json"
+        missing_proof_path.write_text(json.dumps(missing_proof, indent=2, sort_keys=True), encoding="utf-8")
+        failures += assert_case(
+            "incomplete_vc_proof_mapping",
+            missing_proof_path,
+            expect_ok=False,
+            expected_error_substring="proof inventory incomplete",
+        )
+
         tampered_coverage = json.loads(valid.read_text(encoding="utf-8"))
         tampered_coverage["coverage"]["proven_units"] = ["MAIN"]
         cov_path = work / "certificate_bad_coverage.json"
@@ -177,6 +206,52 @@ def main() -> int:
             cov_path,
             expect_ok=False,
             expected_error_substring="coverage failure",
+        )
+
+        has_exclusions = json.loads(valid.read_text(encoding="utf-8"))
+        has_exclusions["coverage"]["excluded_units"] = ["legacy_dead_branch"]
+        exclusions_path = work / "certificate_with_exclusions.json"
+        exclusions_path.write_text(json.dumps(has_exclusions, indent=2, sort_keys=True), encoding="utf-8")
+        failures += assert_case(
+            "coverage_exclusions_rejected",
+            exclusions_path,
+            expect_ok=False,
+            expected_error_substring="excluded_units not allowed",
+        )
+        failures += assert_case(
+            "coverage_exclusions_allowed",
+            exclusions_path,
+            expect_ok=True,
+            extra_args=["--allow-exclusions"],
+        )
+
+        failures += assert_case(
+            "external_checker_failure",
+            valid,
+            expect_ok=False,
+            expected_error_substring="independent proof checker failed",
+            extra_args=["--checker-cmd", "false"],
+        )
+
+        failures += assert_case(
+            "external_checker_timeout",
+            valid,
+            expect_ok=False,
+            expected_error_substring="independent proof checker timeout",
+            extra_args=[
+                "--checker-cmd",
+                f"{sys.executable} -c \"import time; time.sleep(2)\"",
+                "--checker-timeout-s",
+                "1",
+            ],
+        )
+
+        failures += assert_case(
+            "checker_timeout_arg_validation",
+            valid,
+            expect_ok=False,
+            expected_error_substring="--checker-timeout-s must be > 0",
+            extra_args=["--checker-timeout-s", "0"],
         )
 
     return 1 if failures else 0
